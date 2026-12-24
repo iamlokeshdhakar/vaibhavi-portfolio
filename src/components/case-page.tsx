@@ -59,6 +59,10 @@ export function CasePage({ p }: { p: Project }) {
 
       {p.drafts && (
         <section data-tone="light" aria-label="Rough layouts" className="relative z-1 overflow-clip bg-ground px-5 py-24 text-text sm:px-10 wide:px-[4.5vw] wide:py-36" style={paint("blush")}>
+          {/* Keeps this scrolling page clear of the header. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-1">
+            <div className="sticky top-0 h-28 bg-linear-to-b from-ground from-65% to-transparent" />
+          </div>
           <Rise lines={["Rough, one line", "at a time."]} className="text-[min(12vw,4.500rem)] wide:text-[min(6.400vw,14svh)]" />
           <div className="mt-16 grid gap-24 sm:grid-cols-2 sm:gap-8 wide:mt-24">
             <Wireframe {...p.drafts[0]} dropped />
@@ -70,7 +74,7 @@ export function CasePage({ p }: { p: Project }) {
       <Act label="Decisions" look="scarlet" draw={["knot3", "knot2", "knot1"]} frame="center" screens={3.6}>
         {(step) => (
           <>
-            <h2 className="absolute top-[54svh] left-5 text-lg text-soft sm:left-10 wide:top-[14svh] wide:left-[4.5vw] wide:text-xl">Three decisions</h2>
+            <h2 className="absolute short:sr-only flat:sr-only top-[54svh] left-5 text-lg text-soft sm:left-10 wide:top-[14svh] wide:left-[4.5vw] wide:text-xl">Three decisions</h2>
             <ol className={`${words} grid wide:bottom-[10svh]`}>
               {p.decisions.map((d, i) => (
                 <li key={d.title} className="col-start-1 row-start-1 self-end">

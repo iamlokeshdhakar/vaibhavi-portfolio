@@ -21,6 +21,7 @@ Vaibhavi's profile talks about "transforming complex ideas into clean, functiona
 
 - **One line.** Every picture is a single path with two ends that leave the screen. Nothing else decorates the page.
 - **Colour:** oxblood, bone, blush and scarlet for Vaibhavi. Each project brings its own wall and its own thread.
-- **Light:** one lamp, one wall, a real shadow. It is a photograph of a thread, not an icon.
+- **Light:** one lamp, one wall, a real shadow. It is a photograph of a thread, not an icon. Phones get the same thread painted in 2D.
 - **Type:** Fraunces, light and large, for the things worth remembering. Onest for everything else.
+- **Between sections:** the words stay put and fade while the next colour wipes up over them. Only the thread carries on.
 - **Movement:** the scroll moves the thread. It gives way around the pointer, and it hums when you tap it. Reduced motion stops both.

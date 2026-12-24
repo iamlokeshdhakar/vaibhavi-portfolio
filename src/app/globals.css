@@ -25,7 +25,12 @@
 /* The world decides on the same line whether a picture sits beside the words or above them. */
 @custom-variant wide (@media (min-aspect-ratio: 95/100));
 
+/* Little phones, and phones held sideways. thread.ts makes the same choice at the same heights. */
+@custom-variant short (@media (max-height: 639.9px) and (max-aspect-ratio: 9499/10000), (max-height: 479.9px) and (min-aspect-ratio: 95/100));
+@custom-variant flat (@media (max-height: 479.9px) and (min-aspect-ratio: 95/100));
+
 @layer base {
+  @media (max-height: 639.9px) and (max-aspect-ratio: 9499/10000), (max-height: 479.9px) and (min-aspect-ratio: 95/100) { html { font-size: 84%; } }
   html { background: #2a0509; -webkit-text-size-adjust: 100%; }
   body { font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.5; color: #ffe9df; overflow-x: clip; }
   :focus-visible { outline: 2px solid currentColor; outline-offset: 5px; border-radius: 6px; }
@@ -72,17 +77,29 @@
 }
 
 /* One canvas behind every page. */
-.world { position: fixed; inset: 0 0 auto 0; height: 100lvh; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
-.world canvas { display: block; width: 100%; height: 100%; }
-.has-world .world { opacity: 1; }
-.act { position: relative; z-index: 1; color: var(--text); background: var(--ground); }
+.world { position: fixed; inset: 0 0 auto 0; height: 100lvh; z-index: 0; pointer-events: none; visibility: hidden; }
+.world canvas { display: none; width: 100%; height: 100%; }
+.full .world canvas { display: block; }
+.has-world .world { visibility: visible; }
+.act { position: relative; z-index: 1; color: var(--text); background: var(--ground); clip-path: inset(0); }
 .has-world .act { background: none; }
-.act-pin { position: sticky; top: 0; height: 100svh; overflow: clip; }
+/* Far from the screen a section is ordinary content. Near it, it is held in place and the section edge cuts it off. */
+.act-pin { position: sticky; top: 0; height: 100svh; }
+.act-pin[data-near="false"] { content-visibility: auto; }
+.act-pin[data-near="true"] { position: fixed; inset: 0 0 auto; }
+.wall { position: absolute; z-index: -1; inset: 0 0 auto; height: 100lvh; background: radial-gradient(ellipse 85% 75% at 50% 45%, var(--lit), var(--dim)); }
+.wall canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.act[data-act^="tangle"] .wall canvas { animation: float 7s ease-in-out infinite alternate; }
+.act[data-act^="tangle"] .wall canvas:first-of-type { animation-name: float-shadow; }
+@keyframes float { from { transform: translate3d(0, -5px, 0); } to { transform: translate3d(0, 6px, 0); } }
+@keyframes float-shadow { from { transform: translate3d(6px, 4px, 0); } to { transform: translate3d(-4px, -6px, 0); } }
+.has-world .wall { display: none; }
 
 /* The flat drawing: on screen before 3D is ready, and wherever 3D cannot run. Same place, same size. */
 .art { position: absolute; z-index: -1; overflow: visible; translate: -50% -50%; left: 50%; top: 30lvh; width: 88vw; height: 40lvh; pointer-events: none; }
-.has-world .art { display: none; }
-.art path { fill: none; stroke: var(--line); stroke-linecap: round; stroke-linejoin: round; }
+.has-line .art { display: none; }
+.art g { stroke: var(--line); }
+.art path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .held { position: absolute; translate: -50% -50%; left: 50%; top: 35.5lvh; --ph: min(51.1lvh, 157vw); }
 .art[data-frame="hold"] { top: 35.5lvh; width: 100vw; height: 57lvh; }
 .held[data-frame="full"] { top: 49lvh; --ph: min(77.1lvh, 157vw); }
@@ -92,8 +109,22 @@
   .art[data-frame="right"] { clip-path: inset(-100vh -100vw -100vh -2vw); }
   .art[data-frame="left"] { left: 26.5%; clip-path: inset(-100vh -2vw -100vh -100vw); }
   .art[data-frame="center"] { left: 50%; top: 36lvh; width: 86vw; height: 50lvh; }
-  .art[data-frame="hold"], .art[data-frame="full"] { top: 50lvh; width: 44vw; height: 94lvh; }
-  .held, .held[data-frame="full"] { left: 73.5%; top: 50lvh; --ph: min(84.3lvh, 69vw); }
+  .art[data-frame="hold"], .art[data-frame="full"] { top: 52lvh; width: 44vw; height: 84lvh; }
+  .held, .held[data-frame="full"] { left: 73.5%; top: 52lvh; --ph: min(75.3lvh, 69vw); }
+}
+
+@media (max-height: 639.9px) and (max-aspect-ratio: 9499/10000) {
+  .art { top: 31lvh; height: 37lvh; }
+  .art[data-frame="hold"] { top: 33lvh; height: 46lvh; }
+  .held { top: 33lvh; --ph: min(41.2lvh, 157vw); }
+  .art[data-frame="full"] { top: 53lvh; height: 78lvh; }
+  .held[data-frame="full"] { top: 53lvh; --ph: min(70lvh, 157vw); }
+}
+@media (max-height: 479.9px) and (min-aspect-ratio: 95/100) {
+  .art { top: 52lvh; height: 64lvh; }
+  .art[data-frame="center"] { top: 40lvh; height: 44lvh; }
+  .art[data-frame="hold"], .art[data-frame="full"] { top: 55.5lvh; height: 76lvh; }
+  .held, .held[data-frame="full"] { top: 55.5lvh; --ph: min(68.1lvh, 69vw); }
 }
 
 /* Panels that take turns. Hidden ones stay readable to assistive tech. */
@@ -104,7 +135,9 @@
 /* Lines of type that rise into place */
 .rise > span { display: block; overflow: clip; overflow-clip-margin: 0.12em; padding-bottom: 0.12em; margin-bottom: -0.12em; }
 .rise > span > span { display: block; transition: transform 1s var(--ease-cord) calc(var(--i) * 0.09s); }
-.js .rise[data-in="false"] > span > span { transform: translateY(125%) rotate(2deg); }
+/* Two-word titles stay on one line where the picture sits above them. */
+@media (max-aspect-ratio: 9499/10000) { .rise.row { white-space: nowrap; } .rise.row > span { display: inline-block; margin-right: 0.22em; } }
+.full .rise[data-in="false"] > span > span { transform: translateY(125%) rotate(2deg); }
 
 /* Between pages one very thick thread crosses the screen, then pulls out the other side. */
 .crossing { position: fixed; inset: 0; z-index: 90; width: 100%; height: 100%; pointer-events: none; visibility: hidden; }

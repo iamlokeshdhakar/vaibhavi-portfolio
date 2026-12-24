@@ -12,4 +12,5 @@ export const LOOKS = {
 } as const;
 
 export type Look = keyof typeof LOOKS;
-export const paint = (k: Look) => ({ "--ground": LOOKS[k].page, "--line": LOOKS[k].line, "--text": LOOKS[k].text, "--soft": LOOKS[k].soft }) as CSSProperties;
+const shade = (hex: string, k: number) => "#" + [1, 3, 5].map((i) => Math.round(Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join("");
+export const paint = (k: Look) => ({ "--lit": shade(LOOKS[k].ground, 1.06), "--dim": shade(LOOKS[k].ground, LOOKS[k].tone === "light" ? 0.84 : 0.62), "--ground": LOOKS[k].page, "--line": LOOKS[k].line, "--text": LOOKS[k].text, "--soft": LOOKS[k].soft }) as CSSProperties;

@@ -20,11 +20,12 @@ export function Wireframe({ rects, note, dropped }: { rects: Rect[]; note: strin
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.9", "center 0.5"] });
   const draw = useTransform(scrollYProgress, [0, dropped ? 0.7 : 0.95], [0, 1]);
   const strike = useTransform(scrollYProgress, [0.72, 1], [0, 1]);
+  const inked = useTransform(strike, [0, 0.01], [0, 1]);
   return (
     <figure ref={ref}>
       <svg viewBox="-6 -4 112 183" className="mx-auto block w-[min(17rem,64vw)] overflow-visible wide:w-[min(24rem,26vw)]" fill="none" stroke="var(--line)" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <motion.path d={oneLine(rects)} strokeWidth="2.200" style={{ pathLength: draw }} />
-        {dropped && <motion.path d="M-14 128 C20 60 70 20 104 34 C60 60 20 110 14 138 C50 90 90 70 114 78 C80 100 50 130 44 158 C70 130 100 118 122 122" stroke="var(--text)" strokeWidth="3.600" style={{ pathLength: strike }} />}
+        {dropped && <motion.path d="M-14 128 C20 60 70 20 104 34 C60 60 20 110 14 138 C50 90 90 70 114 78 C80 100 50 130 44 158 C70 130 100 118 122 122" stroke="var(--text)" strokeWidth="3.600" style={{ pathLength: strike, opacity: inked }} />}
       </svg>
       <figcaption className="mx-auto mt-8 max-w-[24rem] text-lg leading-snug wide:text-xl">{note}</figcaption>
     </figure>

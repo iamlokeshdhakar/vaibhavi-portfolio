@@ -5,6 +5,7 @@ import { Header } from "@/components/header";
 import { Crossing } from "@/components/page-link";
 import { WorldCanvas } from "@/components/world-canvas";
 import { draft, site } from "@/content/site";
+import { MODE_SCRIPT } from "@/lib/mode";
 import "./globals.css";
 
 const title = `${site.name}, UI/UX designer`;
@@ -39,7 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossOrigin="" />
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        <script dangerouslySetInnerHTML={{ __html: MODE_SCRIPT }} />
       </head>
       <body>
         <a href="#main" className="fixed top-3 left-3 z-100 -translate-y-28 rounded-full bg-bone px-5 py-3 font-medium text-night focus:translate-y-0">

@@ -35,7 +35,7 @@ export function Contact() {
               LinkedIn
             </a>
           </div>
-          <p className="mt-[2svh] text-soft wide:mt-[3svh]">
+          <p className="flat:hidden mt-[2svh] text-soft wide:mt-[3svh]">
             Vaibhavi Tembhekar, Pimpri-Chinchwad, Pune.
             {draft && " Draft: the three sample projects are stand-ins."}
           </p>

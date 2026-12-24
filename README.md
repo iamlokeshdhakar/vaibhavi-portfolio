@@ -34,9 +34,11 @@ npm start          # serves /out
 
 ## How it is put together
 
-- `src/world/world.ts`: the thread. A thousand points are pulled from one drawing to the next as you scroll, and wrapped in a tube on every frame. Each section is lit in its own colours, so the thread changes colour exactly where two sections meet.
-- `src/components/act.tsx`: a pinned section. It names the drawings it wants and swaps its text as they change.
-- `src/components/*`: the pages. All text is real HTML on top of the canvas.
-- Slower devices lose the soft shadow and some sharpness first, never the movement. Without 3D, flat versions of the same drawings take over. With reduced motion, the thread changes shape without travelling.
+- `src/lib/mode.ts`: picks 2D or 3D before the first paint. Phones, tablets, older laptops, data saving and reduced motion get 2D and never download Three.js. Add `?look=full` or `?look=light` to an address to see either one.
+- `src/world/thread.ts`: where the thread is. A thousand points are pulled from one drawing to the next as you scroll.
+- `src/world/line.ts`: the thread painted in 2D, with its shadow. This is what most visitors see.
+- `src/world/world.ts`: the same thread as a lit 3D cord, for strong computers. If it turns out too slow, the page switches to 2D by itself.
+- `src/components/act.tsx`: a section that holds still while you scroll through it. It names the drawings it wants and swaps its text as they change. At its edges the next section wipes over the words, so nothing slides under the header or across the line. Sections far from the screen are not kept in memory.
+- `src/components/*`: the pages. All text is real HTML. An SVG copy of each drawing is in the page itself, so there is a picture before any script runs.
 
 Fonts: Fraunces and Onest, both under the SIL Open Font License.

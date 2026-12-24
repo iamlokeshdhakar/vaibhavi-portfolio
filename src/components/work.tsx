@@ -17,7 +17,7 @@ function Teaser({ p, i }: { p: Project; i: number }) {
               {i + 1} of {shown.length}
               {tag[p.kind] && <span className="ml-3 rounded-full border border-current px-3 py-1 text-sm">{tag[p.kind]}</span>}
             </p>
-            <Rise as="h3" lines={p.title.split(" ")} className="mt-[1.500svh] text-[min(19vw,11svh)] wide:text-[min(11.500vw,24svh)]" />
+            <Rise as="h3" lines={p.title.split(" ")} className={cn("mt-[1.500svh]", p.title.includes(" ") ? "row text-[min(15vw,9svh)]" : "text-[min(19vw,11svh)]", "wide:text-[min(11.500vw,24svh)]")} />
             <p className={cn("mt-[1.500svh] max-w-[26rem] text-lg leading-snug transition-opacity duration-300 wide:mt-[3svh] wide:text-[clamp(1.1rem,1.600vw,1.6rem)] max-sm:text-[1.05rem]")}>{p.hook}</p>
             <PageLink href={`/work/${p.slug}`} className="pull mt-[2.500svh] wide:mt-[4svh]">
               Open {p.title}

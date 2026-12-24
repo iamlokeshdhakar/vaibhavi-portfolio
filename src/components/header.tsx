@@ -41,6 +41,14 @@ export function Header() {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
   const [hot, setHot] = useState(0);
+  const [desk, setDesk] = useState(false);
+  useEffect(() => {
+    const q = matchMedia("(min-width: 64rem)");
+    const read = () => setDesk(q.matches);
+    read();
+    q.addEventListener("change", read);
+    return () => q.removeEventListener("change", read);
+  }, []);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLElement>(null);
@@ -112,7 +120,7 @@ export function Header() {
           </svg>
         </button>
       </header>
-      {home && <Rail at={at} />}
+      {home && desk && <Rail at={at} />}
       <AnimatePresence>
         {open && (
           <motion.div

@@ -3,9 +3,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { LOOKS, type Look } from "@/content/looks";
 import type { DrawingName } from "@/world/drawings";
-import type { Frame, ThreadWorld } from "@/world/world";
+import { LineWorld } from "@/world/line";
+import { load3d } from "@/world/load";
+import type { Frame, Thread } from "@/world/thread";
 
-let world: ThreadWorld | null = null;
+let world: Thread | null = null;
+const root = () => document.documentElement.classList;
 
 /** Show one drawing of a section now, whatever the scroll says. null lets go. */
 export const pick = (from: Element, step: number | null) => world?.pick(from.closest<HTMLElement>("[data-act]"), step);
@@ -21,17 +24,30 @@ export function WorldCanvas() {
   const ref = useRef<HTMLCanvasElement>(null);
   const path = usePathname();
   useEffect(() => {
+    if (world) return world.bind(stages());
     let live = true;
-    if (world) world.bind(stages());
+    const box = ref.current!.parentElement!;
+    /** The 2D thread. Every phone gets it, and any computer where 3D doesn't work out. */
+    const light = () => {
+      world?.destroy();
+      world = null;
+      root().remove("full", "has-world");
+      try {
+        world = new LineWorld(box, () => root().add("has-line"));
+        world.bind(stages());
+      } catch {
+        // Not even a canvas: the SVG drawings stay up and the page works as it is.
+      }
+    };
+    if (!root().contains("full")) light();
     else
-      import("@/world/world")
-        .then(({ ThreadWorld }) => {
-          if (!live || !ref.current || world) return;
-          world = new ThreadWorld(ref.current, () => document.documentElement.classList.add("has-world"));
+      load3d()
+        .then((ThreadWorld) => {
+          if (!live || world || !ref.current) return;
+          world = new ThreadWorld(ref.current, () => root().add("has-world"), light);
           world.bind(stages());
         })
-        // No WebGL here: the flat drawings stay up and the page works as it is.
-        .catch(() => document.documentElement.classList.add("no-world"));
+        .catch(light);
     return () => {
       live = false;
     };
@@ -45,7 +61,7 @@ export function WorldCanvas() {
       removeEventListener("click", tap);
       world?.destroy();
       world = null;
-      document.documentElement.classList.remove("has-world");
+      root().remove("has-world", "has-line");
     };
   }, []);
   return (

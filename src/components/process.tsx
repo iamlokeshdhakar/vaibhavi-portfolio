@@ -7,8 +7,8 @@ export function Process() {
     <Act id="process" label="Process" look="blush" draw={method.map((m) => m.draw)} frame="center" screens={5.2}>
       {(step, goTo) => (
         <>
-          <h2 className="absolute top-[54svh] left-5 text-lg sm:left-10 wide:top-[14svh] wide:left-[4.5vw] wide:text-xl">How a knot comes out</h2>
-          <p aria-hidden="true" className="absolute top-[54svh] right-5 text-lg text-soft sm:right-10 wide:top-[14svh] wide:right-[4.5vw] wide:text-xl">{method[step].left}</p>
+          <h2 className="absolute short:sr-only flat:sr-only top-[54svh] left-5 text-lg sm:left-10 wide:top-[14svh] wide:left-[4.5vw] wide:text-xl">How a knot comes out</h2>
+          <p aria-hidden="true" className="absolute short:sr-only flat:sr-only top-[54svh] right-5 text-lg text-soft sm:right-10 wide:top-[14svh] wide:right-[4.5vw] wide:text-xl">{method[step].left}</p>
           <ol className="absolute inset-x-5 bottom-[11svh] grid sm:inset-x-10 wide:inset-x-[4.5vw] wide:bottom-[12svh]">
             {method.map((m, i) => (
               <li key={m.name} className="col-start-1 row-start-1 flex flex-col justify-end">
