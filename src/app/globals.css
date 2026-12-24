@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+@font-face { font-family: "Fraunces"; src: url(/fonts/fraunces.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Onest"; src: url(/fonts/onest.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+
+@theme {
+  --color-*: initial;
+  --color-night: #2a0509;
+  --color-bone: #ffe9df;
+  --color-white: #fff;
+  --color-red: #d3121f;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Onest", system-ui, sans-serif;
+  --ease-cord: cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+/* Set by each section, see content/looks.ts. */
+@theme inline {
+  --color-text: var(--text);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-ground: var(--ground);
+}
+
+/* The world decides on the same line whether a picture sits beside the words or above them. */
+@custom-variant wide (@media (min-aspect-ratio: 95/100));
+
+@layer base {
+  html { background: #2a0509; -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.5; color: #ffe9df; overflow-x: clip; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 5px; border-radius: 6px; }
+  ::selection { background: #d3121f; color: #fff; }
+  h1, h2, h3 { font-weight: inherit; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, a { cursor: pointer; }
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 330;
+  letter-spacing: -0.032em;
+  line-height: 0.98;
+}
+
+/* A link with a length of thread under it. It pulls through on hover. */
+@utility cord {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 500;
+  &::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0.45rem; height: 2.5px; border-radius: 2px;
+    background: linear-gradient(currentColor 0 0) 0 0 / 100% 100% no-repeat, linear-gradient(currentColor 0 0) 200% 0 / 100% 100% no-repeat;
+    transition: background-position 0.55s var(--ease-cord);
+  }
+  @media (hover: hover) { &:hover::after { background-position: -200% 0, 0 0; } }
+}
+@utility pull {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: 0 1.9rem;
+  border-radius: 999px;
+  font-weight: 600;
+  background: var(--text);
+  color: var(--ground);
+  transition: transform 0.45s var(--ease-cord), border-radius 0.45s var(--ease-cord);
+  @media (hover: hover) { &:hover { transform: scale(1.045); border-radius: 18px; } }
+  &:active { transform: scale(0.97); }
+}
+
+/* One canvas behind every page. */
+.world { position: fixed; inset: 0 0 auto 0; height: 100lvh; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.world canvas { display: block; width: 100%; height: 100%; }
+.has-world .world { opacity: 1; }
+.act { position: relative; z-index: 1; color: var(--text); background: var(--ground); }
+.has-world .act { background: none; }
+.act-pin { position: sticky; top: 0; height: 100svh; overflow: clip; }
+
+/* The flat drawing: on screen before 3D is ready, and wherever 3D cannot run. Same place, same size. */
+.art { position: absolute; z-index: -1; overflow: visible; translate: -50% -50%; left: 50%; top: 30lvh; width: 88vw; height: 40lvh; pointer-events: none; }
+.has-world .art { display: none; }
+.art path { fill: none; stroke: var(--line); stroke-linecap: round; stroke-linejoin: round; }
+.held { position: absolute; translate: -50% -50%; left: 50%; top: 35.5lvh; --ph: min(51.1lvh, 157vw); }
+.art[data-frame="hold"] { top: 35.5lvh; width: 100vw; height: 57lvh; }
+.held[data-frame="full"] { top: 49lvh; --ph: min(77.1lvh, 157vw); }
+.art[data-frame="full"] { top: 49lvh; width: 100vw; height: 86lvh; }
+@media (min-aspect-ratio: 95/100) {
+  .art { left: 73.5%; top: 48lvh; width: 40vw; height: 70lvh; }
+  .art[data-frame="right"] { clip-path: inset(-100vh -100vw -100vh -2vw); }
+  .art[data-frame="left"] { left: 26.5%; clip-path: inset(-100vh -2vw -100vh -100vw); }
+  .art[data-frame="center"] { left: 50%; top: 36lvh; width: 86vw; height: 50lvh; }
+  .art[data-frame="hold"], .art[data-frame="full"] { top: 50lvh; width: 44vw; height: 94lvh; }
+  .held, .held[data-frame="full"] { left: 73.5%; top: 50lvh; --ph: min(84.3lvh, 69vw); }
+}
+
+/* Panels that take turns. Hidden ones stay readable to assistive tech. */
+.step { transition: opacity 0.45s 0.1s, transform 0.7s var(--ease-cord) 0.1s; }
+.step[data-on="false"] { opacity: 0; pointer-events: none; transform: translateY(1.6rem); transition: opacity 0.22s, transform 0.3s; }
+.step[data-on="false"][data-past="true"] { transform: translateY(-1.6rem); }
+
+/* Lines of type that rise into place */
+.rise > span { display: block; overflow: clip; overflow-clip-margin: 0.12em; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.rise > span > span { display: block; transition: transform 1s var(--ease-cord) calc(var(--i) * 0.09s); }
+.js .rise[data-in="false"] > span > span { transform: translateY(125%) rotate(2deg); }
+
+/* Between pages one very thick thread crosses the screen, then pulls out the other side. */
+.crossing { position: fixed; inset: 0; z-index: 90; width: 100%; height: 100%; pointer-events: none; visibility: hidden; }
+.crossing path { fill: none; stroke: #c40d1b; stroke-width: 46; stroke-linecap: round; stroke-dasharray: 1 1.5; stroke-dashoffset: 1; }
+.crossing[data-state="in"] { visibility: visible; }
+.crossing[data-state="in"] path { stroke-dashoffset: 0; transition: stroke-dashoffset 0.62s cubic-bezier(0.5, 0, 0.3, 1); }
+.crossing[data-state="out"] { visibility: hidden; transition: visibility 0s 0.75s; }
+.crossing[data-state="out"] path { stroke-dashoffset: -1; transition: stroke-dashoffset 0.72s cubic-bezier(0.6, 0, 0.2, 1); }
+
+/* The header takes its colour from the section under it. */
+.over { transition: color 0.25s; }
+.over[data-tone="light"] { color: #2a0509; }
+.over[data-tone="dark"] { color: #ffe9df; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+}
