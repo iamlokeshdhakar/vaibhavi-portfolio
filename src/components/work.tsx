@@ -9,7 +9,7 @@ import { Live } from "./screens";
 /** The thread draws the subject, lets go, and comes back as the outline of the finished screen. */
 function Teaser({ p, i }: { p: Project; i: number }) {
   return (
-    <Act id={i ? undefined : "work"} label={p.title} look={p.look} draw={p.live ? [p.draw, "frame"] : [p.draw]} frame="right" screens={2.4}>
+    <Act id={i ? undefined : "work"} label={p.title} look={p.look} draw={p.live ? [p.draw, "frame"] : [p.draw]} frame="right" screens={3}>
       {(step) => (
         <>
           <div className="absolute inset-x-5 bottom-[5svh] flex flex-col items-start sm:inset-x-10 wide:inset-x-[4.5vw] wide:bottom-[13svh] wide:max-w-[46vw]">

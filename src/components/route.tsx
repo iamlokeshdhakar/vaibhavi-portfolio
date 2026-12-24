@@ -6,7 +6,7 @@ import { Act, Step } from "./act";
 
 /** The year shows while the loop is closed around it, and steps aside while the loop opens and moves on. */
 function Year({ i, progress, children }: { i: number; progress: MotionValue<number>; children: string }) {
-  const opacity = useTransform(progress, (v) => clamp((0.36 - Math.abs(v * route.length - i - 0.5)) / 0.09));
+  const opacity = useTransform(progress, (v) => clamp((0.31 - Math.abs(v * route.length - i - 0.5)) / 0.09));
   return (
     <motion.span className="col-start-1 row-start-1" style={{ opacity }}>
       {children}
@@ -16,7 +16,7 @@ function Year({ i, progress, children }: { i: number; progress: MotionValue<numb
 
 export function Route() {
   return (
-    <Act id="route" label="Experience" look="oxblood" draw={route.map((r) => r.draw)} frame="left" screens={5.2}>
+    <Act id="route" label="Experience" look="oxblood" draw={route.map((r) => r.draw)} frame="left" screens={6.6}>
       {(step, _, progress) => (
         <>
           <h2 className="absolute short:sr-only flat:sr-only top-[54svh] left-5 text-lg text-soft sm:left-10 wide:top-[14svh] wide:left-[58vw] wide:text-xl">Experience and study</h2>

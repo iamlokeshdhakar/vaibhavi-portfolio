@@ -4,7 +4,7 @@ import { Act, Step } from "./act";
 
 export function Process() {
   return (
-    <Act id="process" label="Process" look="blush" draw={method.map((m) => m.draw)} frame="center" screens={5.2}>
+    <Act id="process" label="Process" look="blush" draw={method.map((m) => m.draw)} frame="center" screens={6.6}>
       {(step, goTo) => (
         <>
           <h2 className="absolute short:sr-only flat:sr-only top-[54svh] left-5 text-lg sm:left-10 wide:top-[14svh] wide:left-[4.5vw] wide:text-xl">How a knot comes out</h2>

@@ -25,7 +25,7 @@ export function CasePage({ p }: { p: Project }) {
         )}
       </Act>
 
-      <Act label="Problem and aim" look={p.look === "bone" ? "blush" : "bone"} draw={["knot5", "knot1"]} frame="left" screens={2.6}>
+      <Act label="Problem and aim" look={p.look === "bone" ? "blush" : "bone"} draw={["knot5", "knot1"]} frame="left" screens={3}>
         {(step) => (
           <div className={`${words} grid wide:left-[58vw]`}>
             {[
@@ -41,7 +41,7 @@ export function CasePage({ p }: { p: Project }) {
         )}
       </Act>
 
-      <Act label="Role and research" look="oxblood" draw={["pencil", "eye"]} frame="right" screens={2.6}>
+      <Act label="Role and research" look="oxblood" draw={["pencil", "eye"]} frame="right" screens={3}>
         {(step) => (
           <div className={`${words} grid wide:max-w-[44vw]`}>
             {[
@@ -71,7 +71,7 @@ export function CasePage({ p }: { p: Project }) {
         </section>
       )}
 
-      <Act label="Decisions" look="scarlet" draw={["knot3", "knot2", "knot1"]} frame="center" screens={3.6}>
+      <Act label="Decisions" look="scarlet" draw={["knot3", "knot2", "knot1"]} frame="center" screens={4.2}>
         {(step) => (
           <>
             <h2 className="absolute short:sr-only flat:sr-only top-[54svh] left-5 text-lg text-soft sm:left-10 wide:top-[14svh] wide:left-[4.5vw] wide:text-xl">Three decisions</h2>

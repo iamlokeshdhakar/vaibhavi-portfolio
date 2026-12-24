@@ -24,4 +24,4 @@ Vaibhavi's profile talks about "transforming complex ideas into clean, functiona
 - **Light:** one lamp, one wall, a real shadow. It is a photograph of a thread, not an icon. Phones get the same thread painted in 2D.
 - **Type:** Fraunces, light and large, for the things worth remembering. Onest for everything else.
 - **Between sections:** the words stay put and fade while the next colour wipes up over them. Only the thread carries on.
-- **Movement:** the scroll moves the thread. It gives way around the pointer, and it hums when you tap it. Reduced motion stops both.
+- **Movement:** the scroll moves the thread. A mouse wheel glides instead of stepping, and every drawing gets more than a screen of scroll to change in. It gives way around the pointer, and it hums when you tap it. Reduced motion stops both.

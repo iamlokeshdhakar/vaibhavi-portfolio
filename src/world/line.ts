@@ -1,10 +1,16 @@
+import { clamp } from "@/lib/util";
 import { DEPTH, N, Thread, VIEW, type Live } from "./thread";
 
 const COUNT = Math.ceil(N / 2) + 1;
 const PIECE = 9;
 /** Size of the shadow canvas compared with the screen. */
 const SOFT = 0.2;
-type Inks = { rim: string; body: string; band: string; shine: string; shadow: string };
+type Inks = { rim: string; body: string; band: string; shine: string; shadow: string; coats: Coat[] };
+/** One layer of paint: its colour, its width and how far it sits toward the lamp, both in cord radii. */
+type Coat = [color: string, width: number, shift: number];
+/** How the cord goes from its dark edge to its shine: position, brightness (below 0 is darker, above is lighter). */
+const TONES = [[0, -0.5], [0.1, -0.26], [0.26, -0.05], [0.5, 0], [0.7, 0.08], [0.84, 0.22], [0.92, 0.42], [1, 0.9]];
+const COATS = 9;
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const mix = (a: number[], b: number, k: number) => `rgb(${a.map((v) => Math.round(v + (b - v) * k)).join(" ")})`;
@@ -12,7 +18,15 @@ function inks(line: string, ground: string): Inks {
   const c = rgb(line);
   const pale = c[1] > 200;
   const dark = rgb(ground)[1] < 100;
-  return { rim: mix(c, 0, pale ? 0.3 : 0.48), body: mix(c, 0, pale ? 0.04 : 0.04), band: mix(c, 255, pale ? 0.5 : 0.24), shine: `rgb(255 255 255 / ${pale ? 0.9 : 0.62})`, shadow: dark ? "rgb(0 0 0 / 0.36)" : "rgb(60 2 10 / 0.12)" };
+  const coats = Array.from({ length: COATS }, (_, i): Coat => {
+    const t = i / (COATS - 1);
+    const n = Math.max(1, TONES.findIndex((o) => o[0] >= t));
+    const [a, b] = [TONES[n - 1], TONES[n]];
+    const v = a[1] + ((b[1] - a[1]) * (t - a[0])) / (b[0] - a[0]);
+    const k = v < 0 ? v * (pale ? 0.62 : 1) : v * (pale ? 1.1 : 0.92);
+    return [mix(c, k < 0 ? 0 : 255, Math.min(1, Math.abs(k))), 2.1 * (1 - t) ** 0.8 + 0.16, 0.56 * t];
+  });
+  return { coats, rim: mix(c, 0, pale ? 0.3 : 0.48), body: mix(c, 0, pale ? 0.04 : 0.04), band: mix(c, 255, pale ? 0.5 : 0.24), shine: `rgb(255 255 255 / ${pale ? 0.9 : 0.62})`, shadow: dark ? "rgb(0 0 0 / 0.36)" : "rgb(60 2 10 / 0.12)" };
 }
 
 /**
@@ -30,8 +44,14 @@ export class LineWorld extends Thread {
   private pz = new Float32Array(COUNT);
   private sx = new Float32Array(COUNT);
   private sy = new Float32Array(COUNT);
+  /** Computers get many thin coats of paint, so the cord looks round. Phones get four. */
+  private rich = !matchMedia("(pointer: coarse)").matches;
+  private fine = this.rich;
+  /** What gives way when frames come slowly: sharpness, then the thin coats, then every other frame. */
+  private ladder = this.rich ? [[1, 1, 0], [0.8, 1, 0], [0.8, 0, 0], [0.67, 0, 0], [0.67, 0, 1]] : [[1, 0, 0], [0.67, 0, 0], [0.67, 0, 1]];
+  protected readonly steps = this.ladder.length - 1;
   private dpr = 1;
-  private top = 2;
+  private share = 1;
 
   constructor(ruler: HTMLElement, onFirst: () => void) {
     super(ruler, onFirst);
@@ -41,12 +61,13 @@ export class LineWorld extends Thread {
       if (!ctx || !dim) throw new Error("no canvas");
       this.pool.push({ canvas: ctx.canvas, ctx, dim, home: null });
     }
-    this.top = matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency || 4) < 6 ? 1.5 : 2;
     this.resize();
   }
 
   protected sized() {
-    this.dpr = Math.min(devicePixelRatio, this.top);
+    // Sharp on a computer, a little less on a phone, and never more than five million dots.
+    const top = matchMedia("(pointer: coarse)").matches ? Math.min(devicePixelRatio, 1.5) : clamp(devicePixelRatio, 1.5, 2);
+    this.dpr = Math.max(Math.min(1, devicePixelRatio), Math.min(top, Math.sqrt(5e6 / (this.w * this.h))) * this.share);
     for (const p of this.pool) {
       p.canvas.width = Math.round(this.w * this.dpr);
       p.canvas.height = Math.round(this.h * this.dpr);
@@ -54,12 +75,11 @@ export class LineWorld extends Thread {
       p.dim.canvas.height = Math.ceil(this.h * SOFT);
     }
   }
-  protected ease() {
-    if (this.dpr <= 1) {
-      this.skip = 1;
-      return;
-    }
-    this.top = Math.max(1, this.dpr * 0.75);
+  protected quality(level: number) {
+    const [share, fine, skip] = this.ladder[level];
+    this.share = share;
+    this.fine = !!fine;
+    this.skip = skip;
     this.sized();
   }
 
@@ -123,13 +143,13 @@ export class LineWorld extends Thread {
       }
       this.cord(g, ink, r, 0, count - 1, count - 1, 0);
       // Where it crosses itself, the nearer strand is painted once more on top, rim first.
-      for (const c of over) if (py[c.i] > top && py[c.i] < end) this.cord(g, ink, r, Math.max(1, c.i - c.reach), Math.min(count - 2, c.i + 1 + c.reach), count - 1, 1);
+      for (const c of over) if (py[c.i] > top && py[c.i] < end) this.cord(g, ink, r, Math.max(1, c.from), Math.min(count - 2, c.to), count - 1, 1);
       for (const k of this.knobs) {
         if (k.size < 0.004) continue;
         const kr = k.size * scale;
         const kx = cx + k.x * scale;
         const ky = cy - k.y * scale;
-        for (const [f, d, c] of [[1, 0, ink.rim], [0.84, 0.1, ink.body], [0.42, 0.28, ink.band], [0.14, 0.4, ink.shine]] as const) {
+        for (const [f, d, c] of this.fine ? ink.coats.map(([c, w, m]) => [w / 2.26, m * 0.75, c] as const) : [[1, 0, ink.rim], [0.84, 0.1, ink.body], [0.42, 0.28, ink.band], [0.14, 0.4, ink.shine]] as const) {
           g.beginPath();
           g.arc(kx - kr * d, ky - kr * d, kr * f, 0, 7);
           g.fillStyle = c;
@@ -143,6 +163,17 @@ export class LineWorld extends Thread {
   private cord(g: CanvasRenderingContext2D, ink: Inks, r: number, a: number, b: number, last: number, more: number) {
     const { px, py } = this;
     g.lineCap = "butt";
+    if (this.fine) {
+      g.lineJoin = "round";
+      ink.coats.forEach(([color, width, shift], i) => {
+        const on = more * Math.floor(i / 3);
+        this.run(g, px, py, Math.max(0, a - on), Math.min(last, b + on), -r * shift * 0.62, -r * shift * 0.8);
+        g.strokeStyle = color;
+        g.lineWidth = Math.max(0.7, r * width);
+        g.stroke();
+      });
+      return;
+    }
     g.lineJoin = "round";
     this.run(g, px, py, a, b, 0, 0);
     g.strokeStyle = ink.rim;
@@ -185,7 +216,7 @@ export class LineWorld extends Thread {
       }
       box.push([a, b, x0, y0, x1, y1]);
     }
-    const out: { i: number; z: number; reach: number }[] = [];
+    const out: { i: number; z: number; from: number; to: number }[] = [];
     for (let m = 0; m < box.length; m++)
       for (let n = m + 1; n < box.length; n++) {
         const [a, b, x0, y0, x1, y1] = box[m];
@@ -207,17 +238,42 @@ export class LineWorld extends Thread {
             const k = pz[i] > pz[j] ? i : j;
             const long = Math.hypot(px[k + 1] - px[k], py[k + 1] - py[k]) || 1;
             // Shallow crossings overlap for longer.
-            const slant = Math.max(0.3, Math.abs(det) / ((Math.hypot(ax, ay) || 1) * (Math.hypot(bx, by) || 1)));
-            out.push({ i: k, z: pz[k], reach: Math.min(14, Math.ceil((r * 1.5) / slant / long)) });
+            const angle = Math.abs(det) / ((Math.hypot(ax, ay) || 1) * (Math.hypot(bx, by) || 1));
+            const slant = Math.max(0.3, angle);
+            const reach = Math.min(14, Math.ceil((r * 1.5) / slant / long));
+            let from = k - reach;
+            let to = k + 1 + reach;
+            if (this.fine) {
+              // The repainted piece has to end clear of the other strand, or its ends show. If it never gets clear, leave it.
+              const other = k === i ? j : i;
+              while (from > k - 26 && !this.clear(from, other, r)) from--;
+              while (to < k + 27 && !this.clear(to, other, r)) to++;
+              if (!this.clear(from, other, r) || !this.clear(to, other, r)) continue;
+            }
+            out.push({ i: k, z: pz[k], from, to });
           }
       }
     return out.sort((p, q) => p.z - q.z);
   }
 
+  private clear(i: number, other: number, r: number) {
+    const { px, py } = this;
+    const last = Math.ceil(N / 2);
+    if (i < 0 || i > last) return true;
+    for (let j = Math.max(0, other - 30); j <= Math.min(last, other + 30); j++) if (Math.abs(j - i) > 2 && Math.hypot(px[i] - px[j], py[i] - py[j]) < r * 2.1) return false;
+    return true;
+  }
+
   private run(g: CanvasRenderingContext2D, xs: Float32Array, ys: Float32Array, a: number, b: number, dx: number, dy: number) {
     g.beginPath();
     g.moveTo(xs[a] + dx, ys[a] + dy);
-    for (let j = a + 1; j <= b; j++) g.lineTo(xs[j] + dx, ys[j] + dy);
+    if (!this.fine) {
+      for (let j = a + 1; j <= b; j++) g.lineTo(xs[j] + dx, ys[j] + dy);
+      return;
+    }
+    // Curves from middle to middle, with the points pulling on them, so no corner shows.
+    for (let j = a + 1; j < b; j++) g.quadraticCurveTo(xs[j] + dx, ys[j] + dy, (xs[j] + xs[j + 1]) / 2 + dx, (ys[j] + ys[j + 1]) / 2 + dy);
+    g.lineTo(xs[b] + dx, ys[b] + dy);
   }
   private ink(s: Live) {
     const id = s.line + s.ground;

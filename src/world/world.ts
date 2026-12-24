@@ -1,30 +1,46 @@
 import * as T from "three";
+import { clamp } from "@/lib/util";
 import { DEPTH, N, Thread, VIEW, type Live } from "./thread";
 
-const SIDES = 12;
+const SIDES = 16;
+/** Rings of the cord: one at every point of the thread and one between each two. */
+const RINGS = N * 2 - 1;
+/** What a slower graphics card gives up, in order. Sharpness goes first and in small steps, the soft shadow and the lacquer last. */
+const LEVELS = [
+  { sharp: 1, shadow: 2048, lacquer: true },
+  { sharp: 0.86, shadow: 2048, lacquer: true },
+  { sharp: 0.74, shadow: 1024, lacquer: true },
+  { sharp: 0.62, shadow: 1024, lacquer: true },
+  { sharp: 0.55, shadow: 1024, lacquer: false },
+  { sharp: 0.5, shadow: 0, lacquer: false },
+];
+const TURNS = 48;
 type Paint = { ground: T.Color; line: T.Color; light: boolean; glow: number };
 
-/** The thread as a lit, lacquered cord with a real shadow. Only strong computers get it: see lib/mode.ts. */
+/** The thread as a lit, lacquered cord with a real shadow. Computers with a graphics card get it: see lib/mode.ts. */
 export class ThreadWorld extends Thread {
   private gl: T.WebGLRenderer;
   private scene = new T.Scene();
   private cam = new T.PerspectiveCamera(30, 1, 0.1, 60);
   private geo = new T.BufferGeometry();
   private mat = new T.MeshPhysicalMaterial({ roughness: 0.24, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 1.1 });
-  private wall = new T.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.12 });
+  private wall = new T.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.12, dithering: true });
   /** The same wall without the lighting maths, for slower machines. */
-  private plain = new T.MeshBasicMaterial();
+  private plain = new T.MeshBasicMaterial({ dithering: true });
   private back!: T.Mesh;
   private key = new T.DirectionalLight("#ffe6da", 2.5);
   private thin = new T.BufferGeometry();
   /** Stands in for the soft shadow on slower machines: the same cord, flattened onto the wall. */
   private flat = new T.Mesh(this.thin, new T.MeshBasicMaterial({ color: "#3a0206", transparent: true, depthFunc: T.LessDepth }));
   private dots: T.Mesh[] = [];
-  private pos = new Float32Array(N * (SIDES + 1) * 3);
-  private nor = new Float32Array(N * (SIDES + 1) * 3);
+  private pos = new Float32Array(RINGS * (SIDES + 1) * 3);
+  private nor = new Float32Array(RINGS * (SIDES + 1) * 3);
+  /** Where the line doubles back on itself, a ball rounds the corner off. */
+  private turns = new T.InstancedMesh(new T.SphereGeometry(1, 20, 14), this.mat, TURNS);
   private paints = new Map<string, Paint>();
-  private dpr = 1;
-  private light = 0;
+  private mid = new Float32Array(RINGS * 3);
+  protected readonly steps = LEVELS.length - 1;
+  private level = 0;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -62,7 +78,7 @@ export class ThreadWorld extends Thread {
     this.geo.setIndex(skin(1, 1));
     this.geo.setAttribute("position", new T.BufferAttribute(this.pos, 3).setUsage(T.DynamicDrawUsage));
     this.geo.setAttribute("normal", new T.BufferAttribute(this.nor, 3).setUsage(T.DynamicDrawUsage));
-    this.thin.setIndex(skin(4, 3)).setAttribute("position", this.geo.attributes.position);
+    this.thin.setIndex(skin(4, 4)).setAttribute("position", this.geo.attributes.position);
     const tube = new T.Mesh(this.geo, this.mat);
     tube.frustumCulled = false;
     tube.castShadow = tube.receiveShadow = true;
@@ -79,13 +95,15 @@ export class ThreadWorld extends Thread {
     }
     this.key.position.set(-3, 7, 7);
     this.key.castShadow = true;
-    this.key.shadow.mapSize.set(1536, 1536);
-    this.key.shadow.radius = 6;
+    this.key.shadow.mapSize.set(LEVELS[0].shadow, LEVELS[0].shadow);
+    this.key.shadow.radius = LEVELS[0].shadow / 256;
     this.key.shadow.bias = -0.002;
     this.key.shadow.normalBias = 0.03;
     this.flat.frustumCulled = this.flat.matrixAutoUpdate = this.flat.visible = false;
     this.flat.matrix.set(1, 0, 3 / 7, (3 / 7) * 1.7, 0, 1, -1, -1.7, 0, 0, 0, -1.68, 0, 0, 0, 1);
-    this.scene.add(tube, wall, this.flat, this.key, ...this.dots);
+    this.turns.frustumCulled = false;
+    this.turns.castShadow = this.turns.receiveShadow = true;
+    this.scene.add(tube, this.turns, wall, this.flat, this.key, ...this.dots);
 
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
@@ -100,11 +118,12 @@ export class ThreadWorld extends Thread {
     const s = Math.max(5, this.vw / 2 + 1);
     Object.assign(this.key.shadow.camera, { left: -s, right: s, top: 5, bottom: -6, near: 1, far: 20 });
     this.key.shadow.camera.updateProjectionMatrix();
-    this.setDpr(Math.min(devicePixelRatio, 1.75));
+    this.sharpen();
   }
-  private setDpr(d: number) {
-    this.dpr = d;
-    this.gl.setPixelRatio(d);
+  private sharpen() {
+    // Ordinary screens get one and a half dots for each of theirs, which smooths the shine. Big ones stop at seven million.
+    const best = Math.min(clamp(devicePixelRatio, 1.5, 2), Math.sqrt(7e6 / (this.w * this.h)));
+    this.gl.setPixelRatio(Math.max(0.8, best * LEVELS[this.level].sharp));
     this.gl.setSize(this.w, this.h, false);
   }
   private paint(s: Live) {
@@ -149,13 +168,21 @@ export class ThreadWorld extends Thread {
   }
 
   private tube() {
-    const { at, pos, nor, radius } = this;
+    const { at: raw, mid: at, pos, nor, radius } = this;
+    // A smooth curve through the points, so bends stay round on sharp screens.
+    for (let i = 0; i < N; i++)
+      for (let c = 0; c < 3; c++) {
+        const o = i * 3 + c;
+        at[i * 6 + c] = raw[o];
+        if (i < N - 1) at[i * 6 + 3 + c] = (9 * (raw[o] + raw[o + 3]) - raw[i ? o - 3 : o] - raw[i < N - 2 ? o + 6 : o + 3]) / 16;
+      }
+    this.corners();
     let nx = 0;
     let ny = 0;
     let nz = 1;
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < RINGS; i++) {
       const a = Math.max(0, i - 1) * 3;
-      const b = Math.min(N - 1, i + 1) * 3;
+      const b = Math.min(RINGS - 1, i + 1) * 3;
       let tx = at[b] - at[a];
       let ty = at[b + 1] - at[a + 1];
       let tz = at[b + 2] - at[a + 2];
@@ -183,24 +210,69 @@ export class ThreadWorld extends Thread {
     this.geo.attributes.normal.needsUpdate = true;
   }
 
-  /** On slow machines give up the soft shadow and the lacquer first, then sharpness, then 3D itself. Movement stays. */
-  protected ease(bad: boolean) {
-    if (this.light < 1 && (bad || this.dpr <= 1)) {
-      this.light = 1;
-      this.gl.shadowMap.enabled = this.key.castShadow = false;
-      this.flat.visible = true;
-      this.geo.setIndex(skin(2, 2));
-      this.mat.clearcoat = 0;
-      this.mat.needsUpdate = true;
-      this.back.material = this.plain;
-    } else if (this.dpr > 0.75) this.setDpr(Math.max(0.75, this.dpr * 0.72));
-    else this.giveUp();
+  private corners() {
+    const { at: p, radius, turns } = this;
+    const m = turns.instanceMatrix.array;
+    let n = 0;
+    let best = -1;
+    let low = 0.5;
+    for (let i = 2; i < N - 2 && n < TURNS; i++) {
+      const o = i * 3;
+      let dot = 0;
+      let a = 0;
+      let b = 0;
+      for (let c = 0; c < 3; c++) {
+        const u = p[o + c] - p[o - 6 + c];
+        const v = p[o + 6 + c] - p[o + c];
+        dot += u * v;
+        a += u * u;
+        b += v * v;
+      }
+      const turn = dot / (Math.sqrt(a * b) || 1);
+      if (turn < low) {
+        low = turn;
+        best = i;
+      }
+      if (best >= 0 && i - best > 2) {
+        const k = n++ * 16;
+        m[k] = m[k + 5] = m[k + 10] = radius * 1.004;
+        m[k + 15] = 1;
+        for (let c = 0; c < 3; c++) m[k + 12 + c] = p[best * 3 + c];
+        best = -1;
+        low = 0.5;
+      }
+    }
+    turns.count = n;
+    turns.instanceMatrix.needsUpdate = true;
+  }
+
+  protected quality(level: number) {
+    const q = LEVELS[level];
+    this.level = level;
+    const { shadow } = this.key;
+    this.gl.shadowMap.enabled = this.key.castShadow = q.shadow > 0;
+    if (q.shadow && shadow.mapSize.x !== q.shadow) {
+      shadow.mapSize.set(q.shadow, q.shadow);
+      shadow.radius = q.shadow / 256;
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    this.flat.visible = !q.shadow;
+    this.back.material = q.shadow ? this.wall : this.plain;
+    this.mat.clearcoat = q.lacquer ? 1 : 0;
+    this.wall.needsUpdate = this.mat.needsUpdate = true;
+    this.sharpen();
+  }
+  protected hopeless() {
+    this.giveUp();
   }
 
   destroy() {
     super.destroy();
     this.geo.dispose();
     this.thin.dispose();
+    this.turns.geometry.dispose();
+    this.turns.dispose();
     this.mat.dispose();
     this.gl.dispose();
     this.gl.forceContextLoss();
@@ -210,10 +282,10 @@ export class ThreadWorld extends Thread {
 /** Triangles of the cord, using every nth ring and every mth side. */
 function skin(ring: number, side: number) {
   const out: number[] = [];
-  for (let i = 0; i < N - 1; i += ring)
+  for (let i = 0; i < RINGS - 1; i += ring)
     for (let j = 0; j < SIDES; j += side) {
       const a = i * (SIDES + 1) + j;
-      const b = Math.min(N - 1, i + ring) * (SIDES + 1) + j;
+      const b = Math.min(RINGS - 1, i + ring) * (SIDES + 1) + j;
       out.push(a, a + side, b, b, a + side, b + side);
     }
   return out;
@@ -222,15 +294,15 @@ function skin(ring: number, side: number) {
 /** A pool of light on the wall, brighter where the lamp points. */
 function pool() {
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 288;
+  c.width = 1024;
+  c.height = 576;
   const g = c.getContext("2d")!;
-  const l = g.createRadialGradient(256, 140, 8, 256, 144, 150);
+  const l = g.createRadialGradient(512, 280, 16, 512, 288, 300);
   l.addColorStop(0, "#fff");
   l.addColorStop(0.35, "#d4d4d4");
   l.addColorStop(1, "#5a5a5a");
   g.fillStyle = l;
-  g.fillRect(0, 0, 512, 288);
+  g.fillRect(0, 0, 1024, 576);
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   return t;

@@ -14,7 +14,7 @@ function Hint({ progress }: { progress: MotionValue<number> }) {
 
 export function Cover() {
   return (
-    <Act id="top" label="Start" look="oxblood" draw={["tangle", "phone"]} frame="right" screens={2.8}>
+    <Act id="top" label="Start" look="oxblood" draw={["tangle", "phone"]} frame="right" screens={3.2}>
       {(step, _, progress) => (
         <div className="absolute inset-x-5 bottom-[7svh] sm:inset-x-10 wide:inset-x-[4.5vw] wide:bottom-[12svh]">
           <p className="mb-[2svh] text-lg leading-snug wide:mb-[4svh] wide:text-[clamp(1rem,1.5vw,1.5rem)]">

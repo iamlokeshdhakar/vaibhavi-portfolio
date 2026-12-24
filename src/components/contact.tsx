@@ -17,7 +17,7 @@ export function Contact() {
       () => undefined,
     );
   return (
-    <Act id="contact" label="Contact" look="oxblood" draw={["tangle", "envelope"]} frame="left" screens={2.6}>
+    <Act id="contact" label="Contact" look="oxblood" draw={["tangle", "envelope"]} frame="left" screens={2.9}>
       {(step) => (
         <div className="absolute inset-x-5 bottom-[4svh] sm:inset-x-10 wide:right-[4.5vw] wide:bottom-[14svh] wide:left-[58vw]">
           <h2 className="display text-[min(14vw,8.500svh)] wide:text-[min(5.700vw,15svh)]">

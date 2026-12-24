@@ -34,10 +34,11 @@ npm start          # serves /out
 
 ## How it is put together
 
-- `src/lib/mode.ts`: picks 2D or 3D before the first paint. Phones, tablets, older laptops, data saving and reduced motion get 2D and never download Three.js. Add `?look=full` or `?look=light` to an address to see either one.
-- `src/world/thread.ts`: where the thread is. A thousand points are pulled from one drawing to the next as you scroll.
-- `src/world/line.ts`: the thread painted in 2D, with its shadow. This is what most visitors see.
-- `src/world/world.ts`: the same thread as a lit 3D cord, for strong computers. If it turns out too slow, the page switches to 2D by itself.
+- `src/lib/mode.ts`: picks 2D or 3D before the first paint. Computers with a mouse or trackpad and a graphics card get 3D, ordinary laptops included. Phones, tablets, very old computers, data saving and reduced motion get 2D and never download Three.js. Add `?look=full` or `?look=light` to an address to see either one.
+- `src/world/thread.ts`: where the thread is. A thousand points are pulled from one drawing to the next as you scroll. It also watches the frame rate: when frames come slowly it gives up quality in small steps, the least noticeable first, and gives it back when there is room.
+- `src/world/line.ts`: the thread painted in 2D, with its shadow. Phones get four coats of paint, computers nine and smooth curves.
+- `src/world/world.ts`: the same thread as a lit 3D cord, for computers. If it turns out too slow, the page switches to 2D by itself.
+- `src/lib/glide.ts`: turns the steps of a mouse wheel into one even movement. Trackpads, touch, keyboard, scrollbar, links and find in page work as the browser made them.
 - `src/components/act.tsx`: a section that holds still while you scroll through it. It names the drawings it wants and swaps its text as they change. At its edges the next section wipes over the words, so nothing slides under the header or across the line. Sections far from the screen are not kept in memory.
 - `src/components/*`: the pages. All text is real HTML. An SVG copy of each drawing is in the page itself, so there is a picture before any script runs.
 

@@ -26,7 +26,12 @@
 @custom-variant wide (@media (min-aspect-ratio: 95/100));
 
 /* Little phones, and phones held sideways. thread.ts makes the same choice at the same heights. */
-@custom-variant short (@media (max-height: 639.9px) and (max-aspect-ratio: 9499/10000), (max-height: 479.9px) and (min-aspect-ratio: 95/100));
+/* Block form: the one-line form splits on the comma and breaks the second query. */
+@custom-variant short {
+  @media (max-height: 639.9px) and (max-aspect-ratio: 9499/10000), (max-height: 479.9px) and (min-aspect-ratio: 95/100) {
+    @slot;
+  }
+}
 @custom-variant flat (@media (max-height: 479.9px) and (min-aspect-ratio: 95/100));
 
 @layer base {

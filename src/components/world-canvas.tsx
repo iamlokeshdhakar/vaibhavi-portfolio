@@ -2,6 +2,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { LOOKS, type Look } from "@/content/looks";
+import { glide } from "@/lib/glide";
 import type { DrawingName } from "@/world/drawings";
 import { LineWorld } from "@/world/line";
 import { load3d } from "@/world/load";
@@ -52,6 +53,7 @@ export function WorldCanvas() {
       live = false;
     };
   }, [path]);
+  useEffect(glide, []);
   useEffect(() => {
     const tap = (e: MouseEvent) => {
       if (!(e.target as Element).closest("a, button, input")) pluck();

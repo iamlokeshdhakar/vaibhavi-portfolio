@@ -1,3 +1,4 @@
+import { advance, gliding } from "@/lib/glide";
 import { clamp, lerp, smooth } from "@/lib/util";
 import { flatten } from "./path";
 import { box, DOTTED, tangle, type DrawingName } from "./drawings";
@@ -41,13 +42,19 @@ export abstract class Thread {
   private shapes = new Map<string, Shape>();
   private raf = 0;
   private last = 0;
-  private slow = 16;
+  /** The scroll position the drawing follows. It is the page's own, minus any stutter. */
+  private flow = 0;
+  /** 1 when the points sit exactly where the scroll puts them. It drops when they have to travel to a new drawing. */
+  private grip = 1;
+  private pace = new Pace();
   private time = 0;
   private tx = 0;
   private ty = 0;
   private tug = 0;
   private near = false;
   private gone = false;
+  /** Milliseconds the drawing trails native scrolling, to even it out. */
+  private lag = matchMedia("(pointer: coarse)").matches ? 70 : 40;
   private still = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(
@@ -65,8 +72,12 @@ export abstract class Thread {
   /** The screen has a new width or height. */
   protected abstract sized(): void;
   protected abstract draw(seen: Live[], y: number): void;
-  /** Frames are coming too slowly. Give something up. */
-  protected abstract ease(bad: boolean): void;
+  /** How many times something can be given up, least noticeable first. */
+  protected abstract readonly steps: number;
+  /** Draw at this level from now on: 0 is the best. */
+  protected abstract quality(level: number): void;
+  /** Still slow at the lowest level. */
+  protected hopeless() {}
 
   bind(stages: Stage[]) {
     this.stages = stages.map((s) => ({ ...s, top: 0, height: 0, pick: null }));
@@ -75,7 +86,10 @@ export abstract class Thread {
   /** Hold one drawing of a section, whatever the scroll says. null lets go. */
   pick(el: HTMLElement | null, step: number | null) {
     const s = this.stages.find((x) => x.el === el);
-    if (s) s.pick = step;
+    if (s && s.pick !== step) {
+      s.pick = step;
+      this.grip = 0;
+    }
     this.wake();
   }
   pluck() {
@@ -217,6 +231,7 @@ export abstract class Thread {
     this.vw = (VIEW * w) / h;
     this.shapes.clear();
     this.fresh = true;
+    this.pace.wait(800);
     this.sized();
     this.wake();
   };
@@ -251,7 +266,7 @@ export abstract class Thread {
     while (i < marks.length - 1 && marks[i + 1].at <= y) i++;
     const a = marks[i];
     const b = marks[Math.min(i + 1, marks.length - 1)];
-    const k = b.at > a.at ? clamp(((y - a.at) / (b.at - a.at) - 0.27) / 0.46) : 0;
+    const k = b.at > a.at ? clamp(((y - a.at) / (b.at - a.at) - 0.2) / 0.6) : 0;
     return { a: a.name, b: b.name, af: a.frame, bf: b.frame, k };
   }
 
@@ -265,11 +280,23 @@ export abstract class Thread {
     const ms = this.last ? now - this.last : 16.7;
     this.last = now;
     const still = this.still.matches;
-    if (!this.fresh) this.govern(ms);
+    advance(now);
+    if (!this.fresh) {
+      const level = this.pace.read(ms / (1 + this.skip), now, this.steps);
+      if (level === null) this.hopeless();
+      else if (level >= 0) this.quality(level);
+      if (this.gone) return;
+    }
     const f = Math.min(6, ms / 16.7);
     if (!still) this.time += Math.min(0.1, ms / 1000);
     const pace = (k: number) => (still || this.fresh ? 1 : 1 - Math.pow(1 - k, f));
     const y = scrollY;
+    if (still || this.fresh || gliding()) this.flow = y;
+    else if (Math.abs(y - this.flow) > this.h * 1.3) {
+      this.flow = y;
+      this.grip = 0;
+    } else this.flow = lerp(this.flow, y, 1 - Math.exp(-ms / this.lag));
+    this.grip = Math.min(1, this.grip + ms / 800);
     this.stages.forEach((s) => {
       const r = s.el.getBoundingClientRect();
       s.top = r.top + y;
@@ -278,12 +305,12 @@ export abstract class Thread {
     const seen = this.stages.filter((s) => s.top < y + this.h - 0.5 && s.top + s.height > y + 0.5);
     if (!seen.length) return;
 
-    const w = this.where(y);
+    const w = this.where(this.flow);
     const A = this.shape(w.a, w.af);
     const B = this.shape(w.b, w.bf);
     const loose = still || !this.sway ? 0 : (w.a === "tangle" ? 1 - w.k : 0) + (w.b === "tangle" ? w.k : 0);
     this.tug = still ? 0 : this.tug * Math.pow(0.94, f);
-    const e1 = pace(0.16);
+    const e1 = pace(lerp(0.06, 1, this.grip ** 3));
     let far = 0;
     const { at, time } = this;
     // The cord gives way around the pointer.
@@ -294,7 +321,7 @@ export abstract class Thread {
       const u = i / (N - 1);
       const o = i * 3;
       const mid = 1 - Math.abs(u - 0.5) * 2;
-      const k = smooth(clamp(w.k * 1.5 - mid * 0.5));
+      const k = smooth(clamp(w.k * 1.32 - mid * 0.32));
       const lift = Math.sin(k * Math.PI);
       const s = loose * 0.09;
       let x = lerp(A.points[o], B.points[o], k) + Math.sin(time * 0.5 + u * 19) * s;
@@ -332,17 +359,10 @@ export abstract class Thread {
       this.onFirst();
     }
     const drift = Math.abs(this.x - (still ? 0 : this.tx)) + Math.abs(this.y - (still ? 0 : this.ty));
-    const busy = far > 0.004 || drift > 0.002 || this.tug > 0.003;
+    const busy = far > 0.004 || drift > 0.002 || this.tug > 0.003 || this.grip < 1 || Math.abs(y - this.flow) > 0.2;
     if (busy || loose > 0) this.raf = requestAnimationFrame(this.tick);
     else this.last = 0;
   };
-
-  private govern(ms: number) {
-    this.slow = lerp(this.slow, Math.min(ms / (1 + this.skip), 90), 0.07);
-    if (this.slow < 26) return;
-    this.ease(this.slow > 45);
-    this.slow = 16;
-  }
 
   destroy() {
     this.gone = true;
@@ -352,6 +372,64 @@ export abstract class Thread {
     removeEventListener("pointermove", this.pointer);
     document.documentElement.removeEventListener("pointerleave", this.leave);
     document.removeEventListener("visibilitychange", this.wake);
+  }
+}
+
+/** Watches how fast frames come and picks a level. It ignores start-up and single hiccups, and gives quality back. */
+class Pace {
+  private level = 0;
+  private ready = 0;
+  private times: number[] = [];
+  private good = 0;
+  private need = 4;
+  private rose = 0;
+  /** Whether this screen turned out to run at 30 frames a second whatever is drawn. */
+  private saver = false;
+  private hung = 0;
+  constructor() {
+    this.wait(2500);
+  }
+  wait(ms: number) {
+    this.ready = Math.max(this.ready, performance.now() + ms);
+    this.times.length = 0;
+  }
+  /** The new level, -1 for no change, or null when nothing is left to give up. */
+  read(ms: number, now: number, steps: number) {
+    if (now < this.ready) return -1;
+    // One long pause is the computer doing something else. Several in a row are not.
+    this.hung = ms > 120 ? this.hung + 1 : 0;
+    if (ms > 120 && this.hung < 4) return -1;
+    if (this.hung > 11) return null;
+    this.times.push(ms);
+    if (this.times.length < 40) return -1;
+    const t = this.times.sort((a, b) => a - b);
+    const mid = t[20];
+    // Exactly 30 frames a second, without wobble, can be a power-saving screen rather than a slow computer.
+    // If giving things up changes nothing, it is, and everything comes back.
+    const steady = mid > 31 && mid < 35 && t[35] - t[4] < 3;
+    this.times = [];
+    if (steady && !this.saver && this.level >= Math.min(3, steps)) {
+      this.saver = true;
+      this.wait(300);
+      return (this.level = 0);
+    }
+    if (mid > 21 && !(steady && this.saver)) {
+      this.good = 0;
+      if (now - this.rose < 5000) this.need = Math.min(64, this.need * 3);
+      if (this.level >= steps) return mid > 34 ? null : -1;
+      this.wait(300);
+      // When it is really slow, don't try every step.
+      return (this.level = Math.min(steps, this.level + (mid > 40 ? 2 : 1)));
+    }
+    // Only give quality back when there is clearly room for it.
+    if (mid > 18.5) this.good = 0;
+    else if (this.level && ++this.good >= this.need) {
+      this.good = 0;
+      this.rose = now;
+      this.wait(300);
+      return --this.level;
+    }
+    return -1;
   }
 }
 
