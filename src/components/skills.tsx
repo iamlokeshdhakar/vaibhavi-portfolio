@@ -12,7 +12,7 @@ export function Skills() {
     pick(el, i);
   };
   return (
-    <Act id="skills" label="Skills" look="scarlet" draw={skills.map((s) => s.draw)} frame="right" screens={6.6}>
+    <Act id="skills" label="Skills" look="scarlet" draw={skills.map((s) => s.draw)} frame="right" screens={9}>
       {(step, goTo) => {
         const on = held ?? step;
         return (

@@ -1,4 +1,4 @@
-import { advance, gliding } from "@/lib/glide";
+import { eased, follow } from "@/lib/scroll";
 import { clamp, lerp, smooth } from "@/lib/util";
 import { flatten } from "./path";
 import { box, DOTTED, tangle, type DrawingName } from "./drawings";
@@ -42,8 +42,8 @@ export abstract class Thread {
   private shapes = new Map<string, Shape>();
   private raf = 0;
   private last = 0;
-  /** The scroll position the drawing follows. It is the page's own, minus any stutter. */
-  private flow = 0;
+  /** How many times the scroll has jumped too far to be followed. */
+  private jumps = 0;
   /** 1 when the points sit exactly where the scroll puts them. It drops when they have to travel to a new drawing. */
   private grip = 1;
   private pace = new Pace();
@@ -53,8 +53,6 @@ export abstract class Thread {
   private tug = 0;
   private near = false;
   private gone = false;
-  /** Milliseconds the drawing trails native scrolling, to even it out. */
-  private lag = matchMedia("(pointer: coarse)").matches ? 70 : 40;
   private still = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(
@@ -280,7 +278,7 @@ export abstract class Thread {
     const ms = this.last ? now - this.last : 16.7;
     this.last = now;
     const still = this.still.matches;
-    advance(now);
+    follow(now);
     if (!this.fresh) {
       const level = this.pace.read(ms / (1 + this.skip), now, this.steps);
       if (level === null) this.hopeless();
@@ -291,11 +289,10 @@ export abstract class Thread {
     if (!still) this.time += Math.min(0.1, ms / 1000);
     const pace = (k: number) => (still || this.fresh ? 1 : 1 - Math.pow(1 - k, f));
     const y = scrollY;
-    if (still || this.fresh || gliding()) this.flow = y;
-    else if (Math.abs(y - this.flow) > this.h * 1.3) {
-      this.flow = y;
+    if (this.jumps !== eased.jumps) {
+      this.jumps = eased.jumps;
       this.grip = 0;
-    } else this.flow = lerp(this.flow, y, 1 - Math.exp(-ms / this.lag));
+    }
     this.grip = Math.min(1, this.grip + ms / 800);
     this.stages.forEach((s) => {
       const r = s.el.getBoundingClientRect();
@@ -305,7 +302,7 @@ export abstract class Thread {
     const seen = this.stages.filter((s) => s.top < y + this.h - 0.5 && s.top + s.height > y + 0.5);
     if (!seen.length) return;
 
-    const w = this.where(this.flow);
+    const w = this.where(eased.y);
     const A = this.shape(w.a, w.af);
     const B = this.shape(w.b, w.bf);
     const loose = still || !this.sway ? 0 : (w.a === "tangle" ? 1 - w.k : 0) + (w.b === "tangle" ? w.k : 0);
@@ -359,7 +356,7 @@ export abstract class Thread {
       this.onFirst();
     }
     const drift = Math.abs(this.x - (still ? 0 : this.tx)) + Math.abs(this.y - (still ? 0 : this.ty));
-    const busy = far > 0.004 || drift > 0.002 || this.tug > 0.003 || this.grip < 1 || Math.abs(y - this.flow) > 0.2;
+    const busy = far > 0.004 || drift > 0.002 || this.tug > 0.003 || this.grip < 1 || eased.y !== y;
     if (busy || loose > 0) this.raf = requestAnimationFrame(this.tick);
     else this.last = 0;
   };

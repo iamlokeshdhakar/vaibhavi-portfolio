@@ -39,6 +39,7 @@ npm start          # serves /out
 - `src/world/line.ts`: the thread painted in 2D, with its shadow. Phones get four coats of paint, computers nine and smooth curves.
 - `src/world/world.ts`: the same thread as a lit 3D cord, for computers. If it turns out too slow, the page switches to 2D by itself.
 - `src/lib/glide.ts`: turns the steps of a mouse wheel into one even movement. Trackpads, touch, keyboard, scrollbar, links and find in page work as the browser made them.
+- `src/lib/scroll.ts`: the eased scroll position that the thread and the words follow, on every device. `EASE` sets how calmly they catch up with the page, `TOP` the fastest they ever play.
 - `src/components/act.tsx`: a section that holds still while you scroll through it. It names the drawings it wants and swaps its text as they change. At its edges the next section wipes over the words, so nothing slides under the header or across the line. Sections far from the screen are not kept in memory.
 - `src/components/*`: the pages. All text is real HTML. An SVG copy of each drawing is in the page itself, so there is a picture before any script runs.
 

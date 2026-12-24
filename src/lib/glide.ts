@@ -1,11 +1,11 @@
-import { calm } from "./util";
+import { calm, spring } from "./util";
 
 /**
  * Mouse wheels scroll in steps. This turns the steps into one continuous movement, with speed that builds and
  * fades instead of jumping. Trackpads and touch screens are smooth already and are left alone, and so are the
  * keyboard, the scrollbar, links and find in page: anything else that moves the page ends the glide.
  */
-const SETTLE = 0.17;
+const SETTLE = 0.22;
 let on = false;
 let goal = 0;
 let pos = 0;
@@ -15,7 +15,6 @@ let last = 0;
 let raf = 0;
 let pad = 0;
 
-export const gliding = () => on;
 const stop = () => {
   on = false;
   speed = 0;
@@ -28,14 +27,9 @@ export function advance(now: number) {
   const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
   last = now;
   if (Math.abs(scrollY - put) > 2) return stop();
-  // A critically damped spring: no overshoot, and no sudden change of speed when another step arrives.
-  const w = 2 / SETTLE;
-  const x = w * dt;
-  const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-  const gap = pos - goal;
-  const t = (speed + w * gap) * dt;
-  speed = (speed - w * t) * e;
-  pos = goal + (gap + t) * e;
+  const [gap, v] = spring(pos - goal, speed, SETTLE, dt);
+  pos = goal + gap;
+  speed = v;
   if (Math.abs(pos - goal) < 0.3 && Math.abs(speed) < 8) pos = goal;
   scrollTo({ top: pos, behavior: "instant" });
   put = scrollY;

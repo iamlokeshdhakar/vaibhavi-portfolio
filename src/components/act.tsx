@@ -2,7 +2,7 @@
 import { useMotionValue, type MotionValue } from "motion/react";
 import { memo, useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { LOOKS, paint, type Look } from "@/content/looks";
-import { onScroll } from "@/lib/scroll";
+import { eased, onScroll } from "@/lib/scroll";
 import { calm, clamp, cn } from "@/lib/util";
 import { box, DOTTED, flatPath, type DrawingName } from "@/world/drawings";
 import type { Frame } from "@/world/thread";
@@ -34,13 +34,16 @@ export function Act({ id, label, look, draw, frame, screens, className, children
   useEffect(
     () =>
       onScroll(() => {
-        const r = ref.current!.getBoundingClientRect();
+        // Between pages a frame can still come after the section has left the document.
+        if (!ref.current) return;
+        const r = ref.current.getBoundingClientRect();
         const h = innerHeight;
         // Only sections on or near the screen are held in place, so a phone never keeps them all in memory.
         const near = r.top < h * 1.6 && r.bottom > h * -0.6;
         if (pin.current!.dataset.near !== String(near)) pin.current!.dataset.near = String(near);
         if (!near) return;
-        const v = clamp(-r.top / Math.max(1, r.height - h));
+        // The words change with the drawing, so both follow the eased position. The section edges follow the page.
+        const v = clamp((eased.y - scrollY - r.top) / Math.max(1, r.height - h));
         progress.set(v);
         setStep(Math.min(count - 1, Math.floor(v * count)));
         const shown = clamp((1 - r.top / h - 0.5) / 0.35) * clamp(1 - (1 - r.bottom / h) / 0.45);
